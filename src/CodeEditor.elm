@@ -1,4 +1,4 @@
-module CodeEditor exposing (Config, view)
+module CodeEditor exposing (Config, Chord, view)
 
 {-| A small, self-contained syntax-highlighted code-editing widget, factored out of the editor so it
 can be reused over **any** language — not just the interpreted Elm of `Editor`. It is the
@@ -24,7 +24,7 @@ clash with `Editor`'s own `ed-*` classes):
 
 import Html exposing (Html, div, pre, span, text, textarea)
 import Html.Attributes exposing (class, classList, value)
-import Html.Events exposing (on)
+import Html.Events exposing (on, preventDefaultOn)
 import Json.Decode as Decode
 
 
@@ -39,28 +39,73 @@ import Json.Decode as Decode
 type alias Config msg =
     { source : String
     , caret : Int
+    , gutter : Bool
     , highlight : String -> List ( String, String )
     , onChange : String -> Int -> msg
+    , onKey : Maybe (Chord -> Maybe msg)
     }
+
+
+{-| A keydown reduced to what the host cares about: the key name and the modifiers held. The host's
+`onKey` returns `Just msg` to handle (and swallow) the keystroke, or `Nothing` to let it through. -}
+type alias Chord =
+    { key : String, shift : Bool, ctrl : Bool, meta : Bool, alt : Bool }
 
 
 view : Config msg -> Html msg
 view cfg =
     div [ class "ce-editor" ]
         [ div [ class "ce-flex" ]
-            [ gutter cfg.source cfg.caret
+            [ if cfg.gutter then
+                gutter cfg.source cfg.caret
+
+              else
+                text ""
             , div [ class "ce-area" ]
                 [ pre [ class "ce-code ce-pre" ]
                     (List.map renderSegment (cfg.highlight cfg.source) ++ [ text "\n" ])
                 , textarea
-                    [ onEdit cfg.onChange
-                    , value cfg.source
-                    , class "ce-code ce-textarea"
-                    ]
+                    (onEdit cfg.onChange
+                        :: value cfg.source
+                        :: class "ce-code ce-textarea"
+                        :: keyAttr cfg.onKey
+                    )
                     []
                 ]
             ]
         ]
+
+
+{-| Route keydowns through the host's `onKey`: a `Just msg` handles and swallows the keystroke (so
+e.g. Ctrl+Enter runs without inserting a newline, Alt+Arrow moves without scrolling); a `Nothing`
+lets the key fall through to normal text editing. -}
+keyAttr : Maybe (Chord -> Maybe msg) -> List (Html.Attribute msg)
+keyAttr maybeHandler =
+    case maybeHandler of
+        Nothing ->
+            []
+
+        Just handler ->
+            [ preventDefaultOn "keydown" (chordDecoder handler) ]
+
+
+chordDecoder : (Chord -> Maybe msg) -> Decode.Decoder ( msg, Bool )
+chordDecoder handler =
+    Decode.map5 Chord
+        (Decode.field "key" Decode.string)
+        (Decode.field "shiftKey" Decode.bool)
+        (Decode.field "ctrlKey" Decode.bool)
+        (Decode.field "metaKey" Decode.bool)
+        (Decode.field "altKey" Decode.bool)
+        |> Decode.andThen
+            (\chord ->
+                case handler chord of
+                    Just msg ->
+                        Decode.succeed ( msg, True )
+
+                    Nothing ->
+                        Decode.fail "unhandled key"
+            )
 
 
 {-| A `<textarea>` input handler capturing both the new text and the caret offset (`selectionStart`). -}
