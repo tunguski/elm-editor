@@ -13,15 +13,16 @@ in its [example gallery](https://tunguski.github.io/elm-lang/editor.html).
 
 ## Layout
 
-All modules are top-level (in `src/`):
+The shell modules are top-level (in `src/`); the interpreter's builtin library is split into the
+`Eval.*` namespace (in `src/Eval/`):
 
 | Module | Role |
 |---|---|
 | `Lang` | Core types: `Value`, `Expr`, `Pattern`, `Decl`, `Env`, `Globals`. |
 | `Lexer` | Tokeniser (+ layout/offside cooking). |
 | `Parser` | Recursive-descent parser → `Expr`/`Decl` (single module and multi-file project). |
-| `Eval` | The evaluator: `eval`, `evalProject`, TEA app driver, effects, playground/game, WebGL bridge. |
-| `EvalJson` / `EvalPlayground` / `EvalRender` | JSON codecs, the `elm-playground` runtime, and HTML/SVG rendering for `Eval`. |
+| `Eval` | The evaluator: `eval`, `evalProject`, TEA app driver, effects, playground/game, WebGL bridge. Dispatches builtins via a name→`Processor` map. |
+| `Eval.*` | The builtin library, one module per area — `Eval.Core` (the shared `Processor` interface), plus `Eval.String` / `List` / `Dict` / `Set` / `Array` / `Maybe` / `Result` / `Char` / `Bitwise` / `Math` / `Tuple` / `Debug` / `Random` / `Time` / `Http` / `File` / `Task` / `Browser` / `Encode` / `Json` / `Lazy` / `Events` / `WebGL`. `Eval.Playground` is the `elm-playground` runtime and `Eval.Render` is HTML/SVG rendering. |
 | `Highlight` | Token-based syntax highlighting. |
 | `Assist` | Autocomplete, word-at-cursor, error squiggles. |
 | `Share` | Encode/decode the file set into a shareable permalink. |
