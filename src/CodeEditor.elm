@@ -25,6 +25,8 @@ clash with `Editor`'s own `ed-*` classes):
 import Html exposing (Html, div, pre, span, text, textarea)
 import Html.Attributes exposing (class, classList, value)
 import Html.Events exposing (on, preventDefaultOn)
+import Json.Builder as JB
+import Json.Codec as JC
 import Json.Decode as Decode
 
 
@@ -89,14 +91,20 @@ keyAttr maybeHandler =
             [ preventDefaultOn "keydown" (chordDecoder handler) ]
 
 
+chordCodec : JC.CodecOf Chord
+chordCodec =
+    derive JC.CodecOf Chord
+        |> JB.toBuilder
+        |> JB.rename #shift "shiftKey"
+        |> JB.rename #ctrl "ctrlKey"
+        |> JB.rename #meta "metaKey"
+        |> JB.rename #alt "altKey"
+        |> JB.build
+
+
 chordDecoder : (Chord -> Maybe msg) -> Decode.Decoder ( msg, Bool )
 chordDecoder handler =
-    Decode.map5 Chord
-        (Decode.field "key" Decode.string)
-        (Decode.field "shiftKey" Decode.bool)
-        (Decode.field "ctrlKey" Decode.bool)
-        (Decode.field "metaKey" Decode.bool)
-        (Decode.field "altKey" Decode.bool)
+    JB.decoder chordCodec
         |> Decode.andThen
             (\chord ->
                 case handler chord of

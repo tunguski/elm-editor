@@ -4,6 +4,9 @@
         "src"
     ],
     "elm-version": "0.19.1",
+    "extensions": [
+        "generics"
+    ],
     "dependencies": {
         "direct": {
             "elm-explorations/webgl": "1.1.3",
